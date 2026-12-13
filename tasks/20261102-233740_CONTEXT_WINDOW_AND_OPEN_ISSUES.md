@@ -59,12 +59,12 @@ cred, and logs `auth:{client|config|none}` per request.
 
 `buildVertexResponse` emitted reasoning as `parts[0]`; the Rails client reads
 strictly `parts[0].text` and captured reasoning as the answer. Fixed —
-answer text is now always `parts[0]`, thought part follows. (commit `04de330`)
+answer text is now always `parts[0]`, thought part follows.
 
 ## I4. Rails client wire gaps 🟢 resolved
 
 Bare `/publishers/...` paths (no `/v1`) and snake_case `inline_data`/
-`mime_type` parts are accepted. (commit `e4231b4`)
+`mime_type` parts are accepted.
 
 ## I5. Carried over from earlier follow-ups 🔴
 
