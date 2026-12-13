@@ -3,14 +3,23 @@
 **Date:** 2026-11-02
 Status legend: 🔴 open · 🟡 partial/mitigated · 🟢 resolved
 
-## I1. Context-window mismatch (fake gemini vs upstream) 🔴
+## I1. Context-window mismatch (fake gemini vs upstream) 🟡
 
 **Issue.** The mock advertises `inputTokenLimit: 1048576` /
 `outputTokenLimit: 65536` — a cosmetic copy of real Gemini numbers.
 The effective ceiling is whatever `deepseek/deepseek-v4-flash` actually
-accepts upstream, which is **unverified**. CommandCode's pricing page says
-"Context window: Up to 1M" across plans, but that's a per-model maximum and
-doesn't list this model's real window.
+accepts upstream.
+
+**Probed (2026-12-13, live upstream):**
+
+- ~407.6k input tokens → **accepted**, clean 200 response. The
+  `transcribe_audio` risk path (~400k for 5 min mp3) fits.
+- ~107.6k input tokens → accepted.
+- `maxOutputTokens: 65536` → accepted without error (the model only produced
+  3 tokens, so this proves the *param* is allowed, not that 65k tokens of
+  output can actually be generated — still unverified).
+- Real ceiling not found — CommandCode advertises "up to 1M"; observed safe
+  floor is ≥407k input.
 
 **Compounding factors:**
 
@@ -26,12 +35,10 @@ doesn't list this model's real window.
 
 **Suggestions.**
 
-- [ ] Probe once: send a request with `maxOutputTokens: 65536` (settles
-      output cap) and one with a ~100k-token prompt (settles input ballpark).
-      One or two calls, near-zero cost.
-- [ ] After probing, report the *real* number in `vertexModelObject`
-      (`inputTokenLimit`) instead of the Gemini copy — clients that gate on
-      metadata will then chunk correctly.
+- [x] Probe once: `maxOutputTokens: 65536` accepted; ~407k-token input prompt
+      accepted. See results above.
+- [ ] Decide whether to report the probed floor (~400k) or keep the cosmetic
+      1M in `vertexModelObject` — real ceiling still unverified past 407k.
 - [ ] If upstream rejects oversized input with a recognizable error, map it
       to `INVALID_ARGUMENT` + "context length exceeded" so client retries
       don't hammer it (the Rails client only retries on
