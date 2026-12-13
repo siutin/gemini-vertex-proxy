@@ -166,6 +166,36 @@ describe('ops endpoints', () => {
 });
 
 describe('generateContent', () => {
+  it('fans out candidateCount=3 into three candidates', async () => {
+    const r = await post(GEN_PATH, {
+      ...GEN_BODY,
+      generationConfig: { candidateCount: 3 },
+    });
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as {
+      candidates: Array<{
+        index: number;
+        content: { parts: Array<{ text?: string }> };
+        finishReason: string;
+      }>;
+      usageMetadata: { promptTokenCount: number; candidatesTokenCount: number; totalTokenCount: number };
+    };
+    expect(j.candidates).toHaveLength(3);
+    expect(j.candidates.map((c) => c.index)).toEqual([0, 1, 2]);
+    for (const c of j.candidates) {
+      expect(c.content.parts[0].text).toBe('Hello world');
+      expect(c.finishReason).toBe('STOP');
+    }
+    // three upstream calls → usage is summed across them
+    expect(j.usageMetadata).toEqual({ promptTokenCount: 30, candidatesTokenCount: 15, totalTokenCount: 45 });
+  });
+
+  it('clamps invalid candidateCount to a single candidate', async () => {
+    const r = await post(GEN_PATH, { ...GEN_BODY, generationConfig: { candidateCount: 0 } });
+    const j = (await r.json()) as { candidates: unknown[] };
+    expect(j.candidates).toHaveLength(1);
+  });
+
   it('returns a GenerateContentResponse with text and usage', async () => {
     const r = await post(GEN_PATH, GEN_BODY);
     expect(r.status).toBe(200);

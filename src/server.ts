@@ -18,12 +18,14 @@ import {
   parseEvent,
   accumulateEvents,
   type CCEvent,
+  type ParsedEvents,
 } from './cc.js';
 import {
   matchVertexRequest,
   transformVertexRequest,
   resolveUpstreamModel,
   buildVertexResponse,
+  buildVertexMultiResponse,
   buildVertexSseChunk,
   mapFinishReason,
   parseToolArgs,
@@ -328,6 +330,17 @@ function handleVertexRequest(
       return;
     }
 
+    // candidateCount>1 fans out as N parallel upstream calls (generate only —
+    // interleaving N candidates mid-SSE is out of scope, so stream gets one).
+    const n = Math.min(Math.max(Math.trunc(v.generationConfig?.candidateCount ?? 1) || 1, 1), 8);
+    if (n > 1) {
+      if (route.kind === 'generate') {
+        handleVertexFanOut(upstreamBody, auth, config, agent, route.model, upstreamModel, n, t0, res);
+        return;
+      }
+      log(`note: candidateCount=${n} on ${route.kind} — returning a single candidate`);
+    }
+
     postUpstream(
       upstreamBody,
       auth,
@@ -376,6 +389,78 @@ function handleVertexRequest(
 }
 
 // ── Vertex responses ─────────────────────────────────────────────────────────
+
+/**
+ * candidateCount>1 → N parallel upstream calls, merged into candidates[0..N-1].
+ * First failure wins the response; settled calls still drain.
+ */
+function handleVertexFanOut(
+  upstreamBody: string,
+  auth: string,
+  config: ProxyConfig,
+  agent: http.Agent,
+  geminiModel: string,
+  upstreamModel: string,
+  n: number,
+  t0: number,
+  res: http.ServerResponse
+): void {
+  const parsed: ParsedEvents[] = new Array(n);
+  let settled = 0;
+  let failed = false;
+
+  const finish = (): void => {
+    if (++settled !== n || failed) return;
+    try {
+      const response = buildVertexMultiResponse(parsed, geminiModel);
+      res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(response));
+      const tokIn = parsed.reduce((s, p) => s + (p.usage?.promptTokens ?? 0), 0);
+      const tokOut = parsed.reduce((s, p) => s + (p.usage?.completionTokens ?? 0), 0);
+      const cost = parsed.reduce((s, p) => s + (p.cost ?? 0), 0);
+      log(`DONE ${geminiModel} x${n} | ${tokIn}+${tokOut} tok | $${cost.toFixed(6)} | ${Date.now() - t0}ms`);
+      recordUsage(upstreamModel, geminiModel, { promptTokens: tokIn, completionTokens: tokOut }, cost, true);
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      log(`ERROR ${geminiModel} | ${msg}`);
+      writeVertexError(res, 502, msg);
+    }
+  };
+
+  const fail = (status: number, message: string): void => {
+    if (failed) return finish();
+    failed = true;
+    recordUsage(upstreamModel, geminiModel, null, null, false);
+    writeVertexError(res, status, message);
+    finish();
+  };
+
+  for (let i = 0; i < n; i++) {
+    postUpstream(
+      upstreamBody,
+      auth,
+      config,
+      agent,
+      (upstreamRes) => {
+        const status = upstreamRes.statusCode ?? 500;
+        let buf = '';
+        upstreamRes.on('data', (c: Buffer) => (buf += c.toString()));
+        upstreamRes.on('end', () => {
+          if (failed) return finish();
+          if (status >= 400) {
+            return fail(status, upstreamErrorMessage(buf, status));
+          }
+          const events = buf.split('\n').map(parseEvent).filter((e): e is CCEvent => e !== null);
+          const p = accumulateEvents(events);
+          if (p.error) return fail(502, p.error);
+          parsed[i] = p;
+          finish();
+        });
+      },
+      fail
+    );
+  }
+}
 
 /** Buffer NDJSON → GenerateContentResponse (single object or array wrapper). */
 function handleVertexCollect(

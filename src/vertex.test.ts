@@ -6,6 +6,7 @@ import {
   mapFinishReason,
   parseToolArgs,
   buildVertexResponse,
+  buildVertexMultiResponse,
   buildVertexSseChunk,
   countTokensResponse,
   vertexErrorBody,
@@ -404,6 +405,30 @@ describe('buildVertexResponse', () => {
         'm',
       ),
     ).toThrow('boom');
+  });
+});
+
+describe('buildVertexMultiResponse', () => {
+  it('emits N candidates with sequential indices and summed usage', () => {
+    const mk = (text: string) => ({
+      text,
+      reasoning: '',
+      toolCalls: [],
+      error: null,
+      finishReason: 'stop',
+      usage: { promptTokens: 10, completionTokens: 5, totalTokens: 15, cachedTokens: 0 },
+      cost: null,
+    });
+    const resp = buildVertexMultiResponse([mk('a'), mk('b'), mk('c')], 'gemini-3.8-flash') as {
+      candidates: Array<{ index: number; content: { parts: Array<{ text?: string }> }; finishReason: string }>;
+      usageMetadata: { promptTokenCount: number; totalTokenCount: number };
+      modelVersion: string;
+    };
+    expect(resp.candidates).toHaveLength(3);
+    expect(resp.candidates.map((c) => c.index)).toEqual([0, 1, 2]);
+    expect(resp.candidates.map((c) => c.content.parts[0].text)).toEqual(['a', 'b', 'c']);
+    expect(resp.usageMetadata).toMatchObject({ promptTokenCount: 30, totalTokenCount: 45 });
+    expect(resp.modelVersion).toBe('gemini-3.8-flash');
   });
 });
 

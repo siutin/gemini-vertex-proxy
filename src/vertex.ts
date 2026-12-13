@@ -58,6 +58,7 @@ export interface VertexRequest {
     temperature?: number;
     topP?: number;
     topK?: number;
+    candidateCount?: number;
     responseMimeType?: string;
     responseSchema?: Record<string, unknown>;
   };
@@ -319,12 +320,8 @@ const SAFETY_RATINGS = [
   'HARM_CATEGORY_SEXUALLY_EXPLICIT',
 ].map((category) => ({ category, probability: 'NEGLIGIBLE' }));
 
-/** Build a non-streaming GenerateContentResponse from accumulated events. */
-export function buildVertexResponse(parsed: ParsedEvents, model: string): Record<string, unknown> {
-  if (parsed.error) {
-    throw new Error(parsed.error);
-  }
-
+/** Build one candidate object from accumulated events. */
+export function buildVertexCandidate(parsed: ParsedEvents, index = 0): Record<string, unknown> {
   // Answer text must be parts[0] — clients (e.g. Rails VertexClient) extract
   // strictly candidates[0].content.parts[0].text as the response body.
   const parts: Record<string, unknown>[] = [];
@@ -340,15 +337,45 @@ export function buildVertexResponse(parsed: ParsedEvents, model: string): Record
   if (parts.length === 0) parts.push({ text: '' });
 
   return {
-    candidates: [
-      {
-        index: 0,
-        content: { role: 'model', parts },
-        finishReason: mapFinishReason(parsed.finishReason),
-        safetyRatings: SAFETY_RATINGS,
-      },
-    ],
+    index,
+    content: { role: 'model', parts },
+    finishReason: mapFinishReason(parsed.finishReason),
+    safetyRatings: SAFETY_RATINGS,
+  };
+}
+
+/** Build a non-streaming GenerateContentResponse from accumulated events. */
+export function buildVertexResponse(parsed: ParsedEvents, model: string): Record<string, unknown> {
+  if (parsed.error) {
+    throw new Error(parsed.error);
+  }
+
+  return {
+    candidates: [buildVertexCandidate(parsed, 0)],
     usageMetadata: usageMetadata(parsed.usage),
+    modelVersion: model,
+    responseId: `chatcmpl-${Date.now()}`,
+    promptFeedback: { safetyRatings: SAFETY_RATINGS },
+  };
+}
+
+/** Build a multi-candidate response (candidateCount fan-out; usage summed). */
+export function buildVertexMultiResponse(
+  parsedList: ParsedEvents[],
+  model: string
+): Record<string, unknown> {
+  const usage = parsedList.reduce(
+    (acc, p) => ({
+      promptTokens: acc.promptTokens + (p.usage?.promptTokens ?? 0),
+      completionTokens: acc.completionTokens + (p.usage?.completionTokens ?? 0),
+      totalTokens: acc.totalTokens + (p.usage?.totalTokens ?? 0),
+    }),
+    { promptTokens: 0, completionTokens: 0, totalTokens: 0 }
+  );
+
+  return {
+    candidates: parsedList.map((p, i) => buildVertexCandidate(p, i)),
+    usageMetadata: usageMetadata(usage),
     modelVersion: model,
     responseId: `chatcmpl-${Date.now()}`,
     promptFeedback: { safetyRatings: SAFETY_RATINGS },
