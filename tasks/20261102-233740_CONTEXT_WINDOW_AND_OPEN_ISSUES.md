@@ -39,21 +39,16 @@ doesn't list this model's real window.
 - [ ] Optional: log a warning when `countTokens` estimate exceeds the known
       upstream window — cheap early signal in proxy logs.
 
-## I2. Auth token lifecycle 🟡
+## I2. Auth token lifecycle 🟢 resolved
 
 **Issue.** Stored CommandCode tokens expire — `~/.commandcode/auth.json`
 went stale with plain 401s and no hint they were the problem.
 
-**Status.** Mitigated: proxy auto-loads `~/.commandcode/auth.json`,
-honors `CMD_PROXY_TOKEN` (`.env` auto-loaded), swaps any non-`user_` client
-cred, and logs `auth:{client|config|none}` per request.
-
-**Suggestions.**
-
-- [ ] On upstream 401, log a hint that the configured token may be stale
-      (it currently looks identical to a client-auth failure in logs).
-- [ ] Optional: `GET /health` reports `tokenConfigured: bool` (not the
-      value) for ops dashboards.
+**Status.** Resolved: proxy auto-loads `~/.commandcode/auth.json`, honors
+`CMD_PROXY_TOKEN` (`.env` auto-loaded), swaps any non-`user_` client cred,
+logs `auth:{client|config|none}` per request, logs a stale-token hint on
+upstream 401 (when the configured token was used), and `/health` reports
+`tokenConfigured` (not the value).
 
 ## I3. `thought` part ordering 🟢 resolved
 
