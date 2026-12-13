@@ -3,3 +3,5 @@ dist/
 .env
 usage-stats.json
 proxy.log
+*.swp
+*.swo
