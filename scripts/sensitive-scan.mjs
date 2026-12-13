@@ -55,6 +55,9 @@ function scanText(text, where) {
   }
 }
 
+// This file *is* the needle list — content-scanning it would always flag.
+const SELF = 'scripts/sensitive-scan.mjs';
+
 function scanFileName(name) {
   for (const [re, rule] of FILENAME_RULES) {
     if (re.test(name)) flag(name, rule, name);
@@ -66,6 +69,7 @@ const mode = process.argv[2] ?? 'tree';
 if (mode === 'tree') {
   for (const f of git(['ls-files']).split('\n').filter(Boolean)) {
     scanFileName(f);
+    if (f === SELF) continue;
     try {
       scanText(readFileSync(f, 'utf-8'), f);
     } catch {
@@ -77,18 +81,18 @@ if (mode === 'tree') {
     .split('\n')
     .filter(Boolean);
   for (const f of names) scanFileName(f);
-  for (const line of git(['diff', '--cached']).split('\n')) {
+  for (const line of git(['diff', '--cached', '--', ':!'+SELF]).split('\n')) {
     if (line.startsWith('+') && !line.startsWith('+++')) scanText(line, 'staged');
   }
 } else if (mode === 'push') {
-  const upstream = process.argv[3] ?? '@{u}';
-  const names = git(['diff', '--name-only', `${upstream}..HEAD`])
+  const range = process.argv[3] ?? '@{u}..HEAD';
+  const names = git(['diff', '--name-only', range])
     .split('\n')
     .filter(Boolean);
   for (const f of names) scanFileName(f);
-  // commit messages + added lines in the unpushed range
-  scanText(git(['log', '--format=%an %ae %s%n%b', `${upstream}..HEAD`]), 'commit messages');
-  for (const line of git(['log', '-p', `${upstream}..HEAD`]).split('\n')) {
+  // commit messages + added lines in the range
+  scanText(git(['log', '--format=%an %ae %s%n%b', range]), 'commit messages');
+  for (const line of git(['log', '-p', range, '--', ':!'+SELF]).split('\n')) {
     if (line.startsWith('+') && !line.startsWith('+++')) scanText(line, 'unpushed diff');
   }
 } else {
