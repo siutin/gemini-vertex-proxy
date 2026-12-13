@@ -1,0 +1,21 @@
+{
+  "name": "gemini-mock",
+  "version": "1.0.0",
+  "description": "Vertex AI / Gemini API facade over CommandCode /alpha/generate (works with the $1/mo Go plan)",
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "dev": "tsx watch src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "keywords": ["commandcode", "gemini", "vertex-ai", "proxy", "llm"],
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.6.0",
+    "tsx": "^4.19.0",
+    "vitest": "^2.1.0",
+    "@types/node": "^22.0.0"
+  }
+}
