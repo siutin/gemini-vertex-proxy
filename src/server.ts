@@ -34,6 +34,8 @@ import {
   vertexModelObject,
   vertexModelsList,
   upstreamErrorMessage,
+  normalizeUpstreamError,
+  ADVERTISED_INPUT_TOKEN_LIMIT,
   THOUGHT_SIGNATURE,
   type VertexRequest,
   type VertexRoute,
@@ -309,8 +311,12 @@ function handleVertexRequest(
     const v = raw.generateContentRequest ?? raw;
 
     if (route.kind === 'countTokens') {
+      const ct = countTokensResponse(v);
+      if ((ct.totalTokens as number) > ADVERTISED_INPUT_TOKEN_LIMIT) {
+        log(`WARN ${route.model} | countTokens estimate ${ct.totalTokens} exceeds advertised window (${ADVERTISED_INPUT_TOKEN_LIMIT})`);
+      }
       res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
-      res.end(JSON.stringify(countTokensResponse(v)));
+      res.end(JSON.stringify(ct));
       return;
     }
 
@@ -364,7 +370,7 @@ function handleVertexRequest(
               log(`hint: upstream rejected x-command-code-version ${config.ccVersion} — bump CMD_PROXY_VERSION`);
             }
             recordUsage(upstreamModel, route.model, null, null, false);
-            writeVertexError(res, status, upstreamErrorMessage(eb, status));
+            writeVertexError(res, status, normalizeUpstreamError(status, upstreamErrorMessage(eb, status)));
           });
           return;
         }
@@ -448,7 +454,7 @@ function handleVertexFanOut(
         upstreamRes.on('end', () => {
           if (failed) return finish();
           if (status >= 400) {
-            return fail(status, upstreamErrorMessage(buf, status));
+            return fail(status, normalizeUpstreamError(status, upstreamErrorMessage(buf, status)));
           }
           const events = buf.split('\n').map(parseEvent).filter((e): e is CCEvent => e !== null);
           const p = accumulateEvents(events);

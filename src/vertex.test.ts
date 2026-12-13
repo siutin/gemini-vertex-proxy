@@ -11,6 +11,7 @@ import {
   countTokensResponse,
   vertexErrorBody,
   upstreamErrorMessage,
+  normalizeUpstreamError,
   vertexModelsList,
   type VertexRequest,
 } from './vertex.js';
@@ -482,6 +483,23 @@ describe('vertexErrorBody / upstreamErrorMessage', () => {
     expect(upstreamErrorMessage('{"error":{"message":"nope"}}', 400)).toBe('nope');
     expect(upstreamErrorMessage('plain text', 500)).toBe('plain text');
     expect(upstreamErrorMessage('', 503)).toBe('upstream HTTP 503');
+  });
+});
+
+describe('normalizeUpstreamError', () => {
+  it('prefixes context-overflow phrasing on 4xx', () => {
+    expect(normalizeUpstreamError(400, 'context length exceeded by provider'))
+      .toBe('context length exceeded: context length exceeded by provider');
+    expect(normalizeUpstreamError(413, 'input is too long'))
+      .toContain('context length exceeded:');
+    expect(normalizeUpstreamError(400, 'maximum tokens reached'))
+      .toContain('context length exceeded:');
+  });
+
+  it('leaves non-overflow and non-4xx messages alone', () => {
+    expect(normalizeUpstreamError(400, 'bad request')).toBe('bad request');
+    expect(normalizeUpstreamError(429, 'context length exceeded')).toBe('context length exceeded');
+    expect(normalizeUpstreamError(500, 'context window blown')).toBe('context window blown');
   });
 });
 

@@ -416,13 +416,16 @@ export function countTokensResponse(v: VertexRequest): Record<string, unknown> {
   return { totalTokens: Math.max(1, Math.ceil(chars / 4)) };
 }
 
+/** Advertised input window — CommandCode's "up to 1M"; probed floor ≥407k. */
+export const ADVERTISED_INPUT_TOKEN_LIMIT = 1048576;
+
 export function vertexModelObject(name: string): Record<string, unknown> {
   return {
     name: `publishers/google/models/${name}`,
     version: name,
     displayName: name,
     description: `Proxied model (${name})`,
-    inputTokenLimit: 1048576,
+    inputTokenLimit: ADVERTISED_INPUT_TOKEN_LIMIT,
     outputTokenLimit: 65536,
     supportedGenerationMethods: ['generateContent', 'streamGenerateContent', 'countTokens'],
   };
@@ -464,6 +467,17 @@ const STATUS_BY_CODE: Record<number, string> = {
 
 export function vertexErrorBody(code: number, message: string): Record<string, unknown> {
   return { error: { code, message, status: STATUS_BY_CODE[code] ?? 'INTERNAL' } };
+}
+
+/** Context-overflow phrasing varies by upstream provider — normalize it. */
+const OVERFLOW_RE =
+  /context.{0,20}(length|window|exceed|overflow)|too (many|long).{0,20}token|maximum.{0,20}(context|token)|input.{0,20}too long|token.{0,10}limit/i;
+
+export function normalizeUpstreamError(status: number, message: string): string {
+  if ([400, 413, 422].includes(status) && OVERFLOW_RE.test(message)) {
+    return `context length exceeded: ${message}`;
+  }
+  return message;
 }
 
 /** Extract a readable message from an upstream error body (JSON or raw). */
