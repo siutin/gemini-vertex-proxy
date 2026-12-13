@@ -1,4 +1,4 @@
-# gemini-mock
+# gemini-vertex-proxy
 
 A standalone **Vertex AI / Gemini REST facade** over CommandCode's internal
 `/alpha/generate` endpoint. A Gemini client pointed at this server thinks it's

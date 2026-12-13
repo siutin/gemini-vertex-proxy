@@ -1,4 +1,4 @@
-# Implementation Summary — gemini-mock
+# Implementation Summary — gemini-vertex-proxy
 
 **Date:** 2026-11-02
 **Status:** Complete (verified: 38 tests passing, typecheck clean, smoke-tested)

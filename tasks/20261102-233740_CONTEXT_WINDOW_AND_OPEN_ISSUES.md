@@ -1,4 +1,4 @@
-# Open Issues & Suggestions — gemini-mock
+# Open Issues & Suggestions — gemini-vertex-proxy
 
 **Date:** 2026-11-02
 Status legend: 🔴 open · 🟡 partial/mitigated · 🟢 resolved

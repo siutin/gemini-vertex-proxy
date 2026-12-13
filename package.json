@@ -1,5 +1,5 @@
 {
-  "name": "gemini-mock",
+  "name": "gemini-vertex-proxy",
   "version": "1.0.0",
   "description": "Vertex AI / Gemini API facade over CommandCode /alpha/generate (works with the $1/mo Go plan)",
   "type": "module",

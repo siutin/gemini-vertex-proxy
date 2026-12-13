@@ -1,5 +1,5 @@
 /**
- * gemini-mock — a Vertex AI / Gemini REST facade over CommandCode's
+ * gemini-vertex-proxy — a Vertex AI / Gemini REST facade over CommandCode's
  * /alpha/generate endpoint (which works on the $1/mo Go plan).
  *
  * A Gemini client pointed at this server thinks it's talking to
@@ -88,7 +88,7 @@ const CORS_HEADERS = {
 
 function log(msg: string): void {
   const ts = new Date().toISOString();
-  console.warn(`[gemini-mock ${ts}] ${msg}`);
+  console.warn(`[gemini-vertex-proxy ${ts}] ${msg}`);
 }
 
 // ── Usage accumulator (GET /usage) ───────────────────────────────────────────
