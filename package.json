@@ -8,6 +8,7 @@
     "dev": "tsx watch src/server.ts",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
+    "precheck": "node scripts/sensitive-scan.mjs tree",
     "build": "tsc -p tsconfig.build.json"
   },
   "keywords": [
