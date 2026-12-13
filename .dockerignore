@@ -1,0 +1,10 @@
+node_modules
+dist
+.env
+usage-stats.json
+proxy.log
+*.swp
+*.swo
+.git
+docs
+tasks

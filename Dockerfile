@@ -1,20 +1,14 @@
-# gemini-vertex-proxy — Vertex/Gemini REST facade over CommandCode /alpha/generate.
-# Runs with tsx (no build step); deps are small so a plain npm ci is fine.
-FROM node:22-alpine
-
+FROM node:24-alpine AS build
 WORKDIR /app
-
 COPY package.json package-lock.json ./
-RUN npm ci --include=dev && npm cache clean --force
-
-COPY src/ src/
+RUN npm ci
 COPY tsconfig.json ./
+COPY src ./src
+RUN npm run build
 
-ENV NODE_ENV=production \
-    CMD_PROXY_PORT=3456
-
+FROM node:24-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/dist ./dist
 EXPOSE 3456
-
-USER node
-
-CMD ["npx", "tsx", "src/server.ts"]
+CMD ["node", "dist/server.js"]
