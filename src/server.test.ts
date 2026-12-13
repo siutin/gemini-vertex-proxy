@@ -111,6 +111,20 @@ describe('ops endpoints', () => {
     expect(j.tokenConfigured).toBe(true);
   });
 
+  it('GET /usage reports both per-model and per-alias stats', async () => {
+    await post(GEN_PATH, GEN_BODY);
+    const r = await fetch(`http://127.0.0.1:${proxyPort}/usage`);
+    expect(r.status).toBe(200);
+    const j = (await r.json()) as {
+      calls: number;
+      perModel: Record<string, { calls: number }>;
+      perAlias: Record<string, { calls: number }>;
+    };
+    expect(j.calls).toBeGreaterThan(0);
+    expect(j.perModel['deepseek/deepseek-v4-flash'].calls).toBeGreaterThan(0);
+    expect(j.perAlias['gemini-3.8-flash'].calls).toBeGreaterThan(0);
+  });
+
   it('GET model metadata under publishers path', async () => {
     const r = await fetch(
       `http://127.0.0.1:${proxyPort}/v1/publishers/google/models/gemini-3.8-flash`,

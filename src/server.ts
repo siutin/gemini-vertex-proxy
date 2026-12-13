@@ -98,6 +98,11 @@ function log(msg: string): void {
 // so it can report accurate per-model consumption without client-side
 // accounting. Persisted to a JSON file so counters survive restarts.
 
+type ModelUsage = Record<
+  string,
+  { calls: number; promptTokens: number; completionTokens: number; cost: number }
+>;
+
 interface UsageStats {
   calls: number;
   errors: number;
@@ -106,10 +111,8 @@ interface UsageStats {
   cachedTokens: number;
   costTotal: number;
   since: string;
-  perModel: Record<
-    string,
-    { calls: number; promptTokens: number; completionTokens: number; cost: number }
-  >;
+  perModel: ModelUsage;
+  perAlias: ModelUsage;
 }
 
 const USAGE_FILE = process.env.CMD_PROXY_USAGE_FILE || './usage-stats.json';
@@ -123,6 +126,7 @@ const usageStats: UsageStats = {
   costTotal: 0,
   since: '',
   perModel: {},
+  perAlias: {},
 };
 
 function loadUsage(): void {
@@ -135,6 +139,7 @@ function loadUsage(): void {
 
 function recordUsage(
   model: string,
+  alias: string,
   usage: { promptTokens?: number; completionTokens?: number; cachedTokens?: number } | null,
   cost: number | null,
   ok: boolean
@@ -149,16 +154,16 @@ function recordUsage(
   usageStats.cachedTokens += ca;
   usageStats.costTotal += cost ?? 0;
   if (!usageStats.since) usageStats.since = new Date().toISOString();
-  const m = (usageStats.perModel[model] ??= {
-    calls: 0,
-    promptTokens: 0,
-    completionTokens: 0,
-    cost: 0,
-  });
-  m.calls++;
-  m.promptTokens += p;
-  m.completionTokens += c;
-  m.cost += cost ?? 0;
+  for (const [table, key] of [
+    [usageStats.perModel, model],
+    [usageStats.perAlias, alias],
+  ] as const) {
+    const m = (table[key] ??= { calls: 0, promptTokens: 0, completionTokens: 0, cost: 0 });
+    m.calls++;
+    m.promptTokens += p;
+    m.completionTokens += c;
+    m.cost += cost ?? 0;
+  }
   try {
     writeFileSync(USAGE_FILE, JSON.stringify(usageStats, null, 2));
   } catch {}
@@ -342,7 +347,7 @@ function handleVertexRequest(
             if (status === 403 && eb.includes('upgrade_required')) {
               log(`hint: upstream rejected x-command-code-version ${config.ccVersion} — bump CMD_PROXY_VERSION`);
             }
-            recordUsage(upstreamModel, null, null, false);
+            recordUsage(upstreamModel, route.model, null, null, false);
             writeVertexError(res, status, upstreamErrorMessage(eb, status));
           });
           return;
@@ -424,7 +429,7 @@ function handleVertexCollect(
       log(
         `DONE ${geminiModel} | ${parsed.text.length} text / ${parsed.toolCalls.length} tools | ${tokIn}+${tokOut} tok | ${cost} | ${Date.now() - t0}ms`
       );
-      recordUsage(upstreamModel, parsed.usage, parsed.cost, true);
+      recordUsage(upstreamModel, geminiModel, parsed.usage, parsed.cost, true);
     } catch (e) {
       const msg = e instanceof Error ? e.message : String(e);
       log(`ERROR ${geminiModel} | ${msg}`);
@@ -571,6 +576,7 @@ function handleVertexSSE(
     );
     recordUsage(
       upstreamModel,
+      geminiModel,
       { promptTokens: tokIn, completionTokens: tokOut, cachedTokens: cached },
       cost,
       true
