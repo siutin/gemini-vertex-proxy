@@ -375,6 +375,27 @@ describe('buildVertexResponse', () => {
     expect(parts[1]).toEqual({ text: 'thinking', thought: true });
   });
 
+  it('includes static NEGLIGIBLE safetyRatings and promptFeedback', () => {
+    const parsed = {
+      text: 'Hi',
+      reasoning: '',
+      toolCalls: [],
+      error: null,
+      finishReason: 'stop',
+      usage: null,
+      cost: null,
+    };
+    const resp = buildVertexResponse(parsed, 'm') as {
+      candidates: Array<{ safetyRatings: Array<{ category: string; probability: string }> }>;
+      promptFeedback: { safetyRatings: Array<{ category: string }> };
+    };
+    const ratings = resp.candidates[0].safetyRatings;
+    expect(ratings.length).toBeGreaterThanOrEqual(4);
+    expect(ratings.every((r) => r.probability === 'NEGLIGIBLE')).toBe(true);
+    expect(ratings.map((r) => r.category)).toContain('HARM_CATEGORY_HATE_SPEECH');
+    expect(resp.promptFeedback.safetyRatings.length).toBe(ratings.length);
+  });
+
   it('throws on error', () => {
     expect(() =>
       buildVertexResponse(
@@ -402,10 +423,11 @@ describe('buildVertexSseChunk', () => {
   it('includes finishReason and usageMetadata on the final chunk', () => {
     const chunk = buildVertexSseChunk('m', [], 'STOP', { promptTokens: 10, completionTokens: 5 });
     const obj = JSON.parse(chunk.slice(6)) as {
-      candidates: Array<{ finishReason: string }>;
+      candidates: Array<{ finishReason: string; safetyRatings?: unknown[] }>;
       usageMetadata: { promptTokenCount: number; candidatesTokenCount: number; totalTokenCount: number };
     };
     expect(obj.candidates[0].finishReason).toBe('STOP');
+    expect(obj.candidates[0].safetyRatings).toHaveLength(4);
     expect(obj.usageMetadata.totalTokenCount).toBe(15);
   });
 });

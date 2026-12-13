@@ -304,6 +304,14 @@ function usageMetadata(
   };
 }
 
+/** Some SDKs read candidates[].safetyRatings defensively — emit static NEGLIGIBLE. */
+const SAFETY_RATINGS = [
+  'HARM_CATEGORY_HATE_SPEECH',
+  'HARM_CATEGORY_DANGEROUS_CONTENT',
+  'HARM_CATEGORY_HARASSMENT',
+  'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+].map((category) => ({ category, probability: 'NEGLIGIBLE' }));
+
 /** Build a non-streaming GenerateContentResponse from accumulated events. */
 export function buildVertexResponse(parsed: ParsedEvents, model: string): Record<string, unknown> {
   if (parsed.error) {
@@ -328,11 +336,13 @@ export function buildVertexResponse(parsed: ParsedEvents, model: string): Record
         index: 0,
         content: { role: 'model', parts },
         finishReason: mapFinishReason(parsed.finishReason),
+        safetyRatings: SAFETY_RATINGS,
       },
     ],
     usageMetadata: usageMetadata(parsed.usage),
     modelVersion: model,
     responseId: `chatcmpl-${Date.now()}`,
+    promptFeedback: { safetyRatings: SAFETY_RATINGS },
   };
 }
 
@@ -347,7 +357,10 @@ export function buildVertexSseChunk(
     index: 0,
     content: { role: 'model', parts },
   };
-  if (finishReason) candidate.finishReason = finishReason;
+  if (finishReason) {
+    candidate.finishReason = finishReason;
+    candidate.safetyRatings = SAFETY_RATINGS;
+  }
   const obj: Record<string, unknown> = { candidates: [candidate], modelVersion: model };
   if (usage) obj.usageMetadata = usageMetadata(usage);
   return `data: ${JSON.stringify(obj)}\n\n`;
