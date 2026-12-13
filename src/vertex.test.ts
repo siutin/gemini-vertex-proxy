@@ -372,7 +372,8 @@ describe('buildVertexResponse', () => {
     };
     const parts = resp.candidates[0].content.parts;
     expect(parts[0]).toEqual({ text: 'answer' });
-    expect(parts[1]).toEqual({ text: 'thinking', thought: true });
+    expect(parts[1]).toMatchObject({ text: 'thinking', thought: true });
+    expect(typeof parts[1].thoughtSignature).toBe('string');
   });
 
   it('includes static NEGLIGIBLE safetyRatings and promptFeedback', () => {

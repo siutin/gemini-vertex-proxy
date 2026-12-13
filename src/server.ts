@@ -32,6 +32,7 @@ import {
   vertexModelObject,
   vertexModelsList,
   upstreamErrorMessage,
+  THOUGHT_SIGNATURE,
   type VertexRequest,
   type VertexRoute,
 } from './vertex.js';
@@ -503,7 +504,7 @@ function handleVertexSSE(
         case 'reasoning-delta':
           if (evt.text) {
             reasoningChars += evt.text.length;
-            writeChunk([{ text: evt.text, thought: true }]);
+            writeChunk([{ text: evt.text, thought: true, thoughtSignature: THOUGHT_SIGNATURE }]);
           }
           break;
 

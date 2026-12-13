@@ -304,6 +304,13 @@ function usageMetadata(
   };
 }
 
+/**
+ * Stable placeholder thoughtSignature — thinking-model clients echo the blob
+ * back on subsequent turns; we accept and ignore inbound signatures, so any
+ * well-formed constant keeps them satisfied.
+ */
+export const THOUGHT_SIGNATURE = Buffer.from('gemini-vertex-proxy').toString('base64');
+
 /** Some SDKs read candidates[].safetyRatings defensively — emit static NEGLIGIBLE. */
 const SAFETY_RATINGS = [
   'HARM_CATEGORY_HATE_SPEECH',
@@ -322,7 +329,9 @@ export function buildVertexResponse(parsed: ParsedEvents, model: string): Record
   // strictly candidates[0].content.parts[0].text as the response body.
   const parts: Record<string, unknown>[] = [];
   if (parsed.text) parts.push({ text: parsed.text });
-  if (parsed.reasoning) parts.push({ text: parsed.reasoning, thought: true });
+  if (parsed.reasoning) {
+    parts.push({ text: parsed.reasoning, thought: true, thoughtSignature: THOUGHT_SIGNATURE });
+  }
   for (const tc of parsed.toolCalls) {
     parts.push({
       functionCall: { name: tc.function.name, args: parseToolArgs(tc.function.arguments) },

@@ -243,7 +243,8 @@ describe('generateContent', () => {
     };
     const parts = j.candidates[0].content.parts;
     expect(parts[0]).toEqual({ text: 'answer' });
-    expect(parts[1]).toEqual({ text: 'let me think', thought: true });
+    expect(parts[1]).toMatchObject({ text: 'let me think', thought: true });
+    expect(typeof parts[1].thoughtSignature).toBe('string');
   });
 
   it('maps upstream 401 to Vertex UNAUTHENTICATED', async () => {
