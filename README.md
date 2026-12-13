@@ -114,12 +114,14 @@ const res = await ai.models.generateContent({
 - `contents` roles `user`/`model` map to `user`/`assistant`;
   `functionCall`/`functionResponse` parts map to tool calls/results
   (Gemini has no call ids — synthesized as `call_N`, matched back by name).
-- Reasoning deltas are emitted as `{text, thought: true}` parts.
+- Reasoning deltas are emitted as `{text, thought: true, thoughtSignature}`
+  parts with a stable placeholder signature (inbound signatures ignored).
 - `generationConfig.responseMimeType: "application/json"` adds a JSON-mode
   system hint (with `responseSchema` appended when provided).
+- `generationConfig.candidateCount` > 1 fans out as N parallel upstream calls
+  on `generateContent` (clamped 1–8); streaming returns a single candidate.
 - `temperature`/`topP`/`topK`/`toolConfig`/`safetySettings` are accepted
   but not forwarded — `/alpha/generate` doesn't expose them.
-- `thoughtSignature` on inbound thought parts is ignored (no round-trip).
 
 ## Caveats
 
