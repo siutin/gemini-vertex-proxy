@@ -173,7 +173,10 @@ loadUsage();
 
 // ── Shared request plumbing ──────────────────────────────────────────────────
 
-/** Accumulate a request body (10 MB cap) then invoke onEnd. */
+/** Request body cap in MB — bump via CMD_PROXY_MAX_BODY_MB for large inline media. */
+const MAX_BODY_BYTES = parseInt(process.env.CMD_PROXY_MAX_BODY_MB ?? '10', 10) * 1024 * 1024;
+
+/** Accumulate a request body (capped) then invoke onEnd. */
 function readBody(
   req: http.IncomingMessage,
   res: http.ServerResponse,
@@ -182,7 +185,7 @@ function readBody(
   let body = '';
   req.on('data', (chunk) => {
     body += chunk;
-    if (body.length > 10 * 1024 * 1024) {
+    if (body.length > MAX_BODY_BYTES) {
       req.destroy();
       res.writeHead(413, CORS_HEADERS);
       res.end('{}');

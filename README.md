@@ -56,6 +56,7 @@ and it just works, as long as a valid token is configured. Get a fresh
 | `CMD_PROXY_VERTEX_MODEL` | `deepseek/deepseek-v4-flash` | Upstream model for all `gemini-*` requests |
 | `CMD_PROXY_MODEL_MAP` | off | JSON per-name map, e.g. `{"gemini-3.8-flash":"zai-org/GLM-5.2"}` |
 | `CMD_PROXY_USAGE_FILE` | `./usage-stats.json` | Where cumulative usage stats persist |
+| `CMD_PROXY_MAX_BODY_MB` | `10` | Request body cap in MB — bump for large inline media |
 | `CMD_PROXY_UPSTREAM_HOST` | `api.commandcode.ai` | Override upstream host |
 | `CMD_PROXY_UPSTREAM_PORT` | `443` | Override upstream port |
 | `CMD_PROXY_UPSTREAM_SECURE` | `1` | Set `0` for plain-http upstream (testing) |
@@ -68,8 +69,8 @@ POST .../{model}:streamGenerateContent     # SSE with ?alt=sse, JSON array witho
 POST .../{model}:countTokens               # chars/4 estimate
 GET  .../models/{model}                    # fake model metadata
 GET  .../models                            # fake model list
-GET  /health                               # {status:"ok"}
-GET  /usage                                # cumulative token + cost stats
+GET  /health                               # {status, version, tokenConfigured}
+GET  /usage                                # cumulative token + cost stats (perModel + perAlias)
 
 # AI-Studio-style bare paths work too:
 POST /v1beta/models/{model}:generateContent
