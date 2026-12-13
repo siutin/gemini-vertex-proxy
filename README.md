@@ -1,0 +1,133 @@
+# gemini-mock
+
+A standalone **Vertex AI / Gemini REST facade** over CommandCode's internal
+`/alpha/generate` endpoint. A Gemini client pointed at this server thinks it's
+talking to `aiplatform.googleapis.com` — model names like `gemini-3.8-flash`
+are rewritten to a real upstream model (default `deepseek/deepseek-v4-flash`)
+while the Gemini name is echoed back in `modelVersion`.
+
+This works on the **$1/mo Go plan**, since `/alpha/generate` (the CLI's
+internal endpoint) is available on any plan, unlike the `/provider/v1/*` paths.
+
+Translates Gemini → CommandCode directly, with no OpenAI intermediate format.
+
+## How it works
+
+```
+Gemini client → POST /v1/.../models/gemini-3.8-flash:generateContent
+  → transform to /alpha/generate format (model → deepseek/deepseek-v4-flash)
+    → POST api.commandcode.ai/alpha/generate  (always streams)
+  ← buffer/stream NDJSON back as GenerateContentResponse (JSON or SSE)
+← Client receives a real Gemini-shaped response
+```
+
+## Quick start
+
+```bash
+npm install
+npm start                    # → listening on http://localhost:3456
+npm start -- --port 8080     # custom port (or: tsx src/server.ts -p 8080)
+```
+
+Port precedence: `--port`/`-p` flag > `CMD_PROXY_PORT` env > `3456`.
+
+### Auth
+
+Upstream credential resolution:
+
+1. A client-sent CommandCode token (any credential containing `user_`) is
+   forwarded as-is — keeps per-user accounting if someone brings their own.
+2. Otherwise the configured token is used: `CMD_PROXY_TOKEN` env, falling back
+   to the CLI's own credential store `~/.commandcode/auth.json` (`apiKey`).
+3. If neither exists, whatever the client sent is forwarded raw — expect 401s.
+
+So a fake-Gemini client can send any placeholder credential (or none at all)
+and it just works, as long as a valid token is configured. Get a fresh
+`user_...` token at https://commandcode.ai/settings/billing or by re-running
+`cmd auth login` (which refreshes `auth.json`).
+
+### Env vars
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `CMD_PROXY_PORT` | `3456` | Port to listen on |
+| `CMD_PROXY_VERSION` | `0.41.1` | CommandCode CLI version header |
+| `CMD_PROXY_DEBUG` | off | Set `1` to dump raw NDJSON events |
+| `CMD_PROXY_VERTEX_MODEL` | `deepseek/deepseek-v4-flash` | Upstream model for all `gemini-*` requests |
+| `CMD_PROXY_MODEL_MAP` | off | JSON per-name map, e.g. `{"gemini-3.8-flash":"zai-org/GLM-5.2"}` |
+| `CMD_PROXY_USAGE_FILE` | `./usage-stats.json` | Where cumulative usage stats persist |
+| `CMD_PROXY_UPSTREAM_HOST` | `api.commandcode.ai` | Override upstream host |
+| `CMD_PROXY_UPSTREAM_PORT` | `443` | Override upstream port |
+| `CMD_PROXY_UPSTREAM_SECURE` | `1` | Set `0` for plain-http upstream (testing) |
+
+## Supported endpoints
+
+```
+POST /v1/{projects/p/locations/l/}publishers/google/models/{model}:generateContent
+POST .../{model}:streamGenerateContent     # SSE with ?alt=sse, JSON array without
+POST .../{model}:countTokens               # chars/4 estimate
+GET  .../models/{model}                    # fake model metadata
+GET  .../models                            # fake model list
+GET  /health                               # {status:"ok"}
+GET  /usage                                # cumulative token + cost stats
+
+# AI-Studio-style bare paths work too:
+POST /v1beta/models/{model}:generateContent
+```
+
+## Usage
+
+### curl
+
+```bash
+curl -X POST "http://localhost:3456/v1/publishers/google/models/gemini-3.8-flash:generateContent" \
+  -H "Authorization: Bearer user_..." \
+  -H "Content-Type: application/json" \
+  -d '{"contents":[{"role":"user","parts":[{"text":"Hi"}]}]}'
+```
+
+```bash
+curl -N -X POST "http://localhost:3456/v1/publishers/google/models/gemini-3.8-flash:streamGenerateContent?alt=sse" \
+  -H "Authorization: Bearer user_..." \
+  -H "Content-Type: application/json" \
+  -d '{"contents":[{"role":"user","parts":[{"text":"Hi"}]}]}'
+```
+
+### @google/genai SDK
+
+```ts
+import { GoogleGenAI } from '@google/genai';
+
+const ai = new GoogleGenAI({
+  apiKey: 'user_...',                      // your CommandCode token
+  httpOptions: { baseUrl: 'http://localhost:3456' },
+});
+const res = await ai.models.generateContent({
+  model: 'gemini-3.8-flash',
+  contents: 'Hi',
+});
+```
+
+## Mapping notes
+
+- `contents` roles `user`/`model` map to `user`/`assistant`;
+  `functionCall`/`functionResponse` parts map to tool calls/results
+  (Gemini has no call ids — synthesized as `call_N`, matched back by name).
+- Reasoning deltas are emitted as `{text, thought: true}` parts.
+- `generationConfig.responseMimeType: "application/json"` adds a JSON-mode
+  system hint (with `responseSchema` appended when provided).
+- `temperature`/`topP`/`topK`/`toolConfig`/`safetySettings` are accepted
+  but not forwarded — `/alpha/generate` doesn't expose them.
+- `thoughtSignature` on inbound thought parts is ignored (no round-trip).
+
+## Caveats
+
+- `/alpha/generate` is an undocumented CLI-internal endpoint — it could change
+- The `x-command-code-version` header must track the CLI version (currently `0.41.1`)
+- `/alpha/generate` rejects `stream: false` — we always stream upstream and
+  buffer for non-streaming clients
+- This is a community workaround, not officially supported by CommandCode
+
+## License
+
+MIT
