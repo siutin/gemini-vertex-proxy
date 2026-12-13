@@ -37,14 +37,17 @@ accepts upstream.
 
 - [x] Probe once: `maxOutputTokens: 65536` accepted; ~407k-token input prompt
       accepted. See results above.
-- [ ] Decide whether to report the probed floor (~400k) or keep the cosmetic
-      1M in `vertexModelObject` — real ceiling still unverified past 407k.
-- [ ] If upstream rejects oversized input with a recognizable error, map it
-      to `INVALID_ARGUMENT` + "context length exceeded" so client retries
-      don't hammer it (the Rails client only retries on
-      `429`/`RESOURCE_EXHAUSTED`, which is correct — keep it that way).
-- [ ] Optional: log a warning when `countTokens` estimate exceeds the known
-      upstream window — cheap early signal in proxy logs.
+- [x] Decide whether to report the probed floor (~400k) or keep the cosmetic
+      1M in `vertexModelObject` → **keep 1M.** It matches CommandCode's own
+      advertised ceiling; under-reporting would make clients chunk
+      unnecessarily. Overflow now maps cleanly (next item) if the real cap is
+      lower than advertised.
+- [x] If upstream rejects oversized input with a recognizable error, map it
+      to `INVALID_ARGUMENT` + "context length exceeded" — done via
+      `normalizeUpstreamError` (heuristic match on 400/413/422 bodies).
+- [x] Optional: log a warning when `countTokens` estimate exceeds the known
+      upstream window — done; `countTokens` above the advertised 1M logs a
+      WARN line.
 
 ## I2. Auth token lifecycle 🟢 resolved
 
