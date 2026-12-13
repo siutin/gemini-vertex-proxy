@@ -125,7 +125,7 @@ export function matchVertexRequest(method: string, rawUrl: string): VertexRoute 
 // ({"gemini-3.8-flash":"deepseek/deepseek-v4-pro"}). Non-gemini names pass
 // through untouched so the endpoint can be probed directly.
 
-export const DEFAULT_VERTEX_UPSTREAM_MODEL = 'deepseek/deepseek-v4-flash';
+export const DEFAULT_VERTEX_UPSTREAM_MODEL = 'deepseek/deepseek-v4.1-flash';
 
 export function resolveUpstreamModel(requested: string): string {
   const mapEnv = process.env.CMD_PROXY_MODEL_MAP;

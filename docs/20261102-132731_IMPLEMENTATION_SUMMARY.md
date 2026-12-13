@@ -8,7 +8,7 @@
 Expose a fake **Vertex AI / Gemini REST API** that forwards to CommandCode's
 internal `/alpha/generate` endpoint, so Gemini/Vertex SDK clients can run on the
 $1/mo Go plan — pretending to be e.g. `gemini-3.8-flash` while actually calling
-`deepseek/deepseek-v4-flash` upstream.
+`deepseek/deepseek-v4.1-flash` upstream.
 
 ## Architecture
 
@@ -76,7 +76,7 @@ and AI-Studio bare (`/v1beta/models/m:verb`) forms.
 
 ## Model resolution
 
-`gemini-*` → `CMD_PROXY_VERTEX_MODEL` (default `deepseek/deepseek-v4-flash`);
+`gemini-*` → `CMD_PROXY_VERTEX_MODEL` (default `deepseek/deepseek-v4.1-flash`);
 per-name override via `CMD_PROXY_MODEL_MAP` JSON. Non-gemini names pass through.
 
 ## Verification

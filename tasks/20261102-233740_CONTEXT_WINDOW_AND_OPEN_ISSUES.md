@@ -7,7 +7,7 @@ Status legend: 🔴 open · 🟡 partial/mitigated · 🟢 resolved
 
 **Issue.** The mock advertises `inputTokenLimit: 1048576` /
 `outputTokenLimit: 65536` — a cosmetic copy of real Gemini numbers.
-The effective ceiling is whatever `deepseek/deepseek-v4-flash` actually
+The effective ceiling is whatever `deepseek/deepseek-v4.1-flash` actually
 accepts upstream.
 
 **Probed (2026-12-13, live upstream):**

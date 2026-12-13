@@ -100,7 +100,7 @@ describe('matchVertexRequest', () => {
 
 describe('resolveUpstreamModel', () => {
   it('maps gemini-* to the default flash model', () => {
-    expect(resolveUpstreamModel('gemini-3.8-flash')).toBe('deepseek/deepseek-v4-flash');
+    expect(resolveUpstreamModel('gemini-3.8-flash')).toBe('deepseek/deepseek-v4.1-flash');
   });
 
   it('honors CMD_PROXY_VERTEX_MODEL override', () => {
@@ -111,7 +111,7 @@ describe('resolveUpstreamModel', () => {
   it('honors CMD_PROXY_MODEL_MAP per-name mapping', () => {
     process.env.CMD_PROXY_MODEL_MAP = JSON.stringify({ 'gemini-3.8-flash': 'zai-org/GLM-5.2' });
     expect(resolveUpstreamModel('gemini-3.8-flash')).toBe('zai-org/GLM-5.2');
-    expect(resolveUpstreamModel('gemini-2.5-pro')).toBe('deepseek/deepseek-v4-flash');
+    expect(resolveUpstreamModel('gemini-2.5-pro')).toBe('deepseek/deepseek-v4.1-flash');
   });
 
   it('passes through non-gemini names', () => {
@@ -124,8 +124,8 @@ describe('transformVertexRequest', () => {
     const v: VertexRequest = {
       contents: [{ role: 'user', parts: [{ text: 'Hi' }] }],
     };
-    const cc = transformVertexRequest(v, 'deepseek/deepseek-v4-flash');
-    expect(cc.params.model).toBe('deepseek/deepseek-v4-flash');
+    const cc = transformVertexRequest(v, 'deepseek/deepseek-v4.1-flash');
+    expect(cc.params.model).toBe('deepseek/deepseek-v4.1-flash');
     expect(cc.params.messages).toEqual([
       { role: 'user', content: [{ type: 'text', text: 'Hi' }] },
     ]);

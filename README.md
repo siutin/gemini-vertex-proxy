@@ -3,7 +3,7 @@
 A standalone **Vertex AI / Gemini REST facade** over CommandCode's internal
 `/alpha/generate` endpoint. A Gemini client pointed at this server thinks it's
 talking to `aiplatform.googleapis.com` — model names like `gemini-3.8-flash`
-are rewritten to a real upstream model (default `deepseek/deepseek-v4-flash`)
+are rewritten to a real upstream model (default `deepseek/deepseek-v4.1-flash`)
 while the Gemini name is echoed back in `modelVersion`.
 
 This works on the **$1/mo Go plan**, since `/alpha/generate` (the CLI's
@@ -15,7 +15,7 @@ Translates Gemini → CommandCode directly, with no OpenAI intermediate format.
 
 ```
 Gemini client → POST /v1/.../models/gemini-3.8-flash:generateContent
-  → transform to /alpha/generate format (model → deepseek/deepseek-v4-flash)
+  → transform to /alpha/generate format (model → deepseek/deepseek-v4.1-flash)
     → POST api.commandcode.ai/alpha/generate  (always streams)
   ← buffer/stream NDJSON back as GenerateContentResponse (JSON or SSE)
 ← Client receives a real Gemini-shaped response
@@ -53,7 +53,7 @@ and it just works, as long as a valid token is configured. Get a fresh
 | `CMD_PROXY_PORT` | `3456` | Port to listen on |
 | `CMD_PROXY_VERSION` | `0.41.1` | CommandCode CLI version header |
 | `CMD_PROXY_DEBUG` | off | Set `1` to dump raw NDJSON events |
-| `CMD_PROXY_VERTEX_MODEL` | `deepseek/deepseek-v4-flash` | Upstream model for all `gemini-*` requests |
+| `CMD_PROXY_VERTEX_MODEL` | `deepseek/deepseek-v4.1-flash` | Upstream model for all `gemini-*` requests |
 | `CMD_PROXY_MODEL_MAP` | off | JSON per-name map, e.g. `{"gemini-3.8-flash":"zai-org/GLM-5.2"}` |
 | `CMD_PROXY_USAGE_FILE` | `./usage-stats.json` | Where cumulative usage stats persist |
 | `CMD_PROXY_MAX_BODY_MB` | `10` | Request body cap in MB — bump for large inline media |

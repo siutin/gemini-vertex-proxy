@@ -4,7 +4,7 @@
  *
  * A Gemini client pointed at this server thinks it's talking to
  * aiplatform.googleapis.com — model names like `gemini-3.8-flash` are
- * rewritten to a real upstream model (default deepseek/deepseek-v4-flash)
+ * rewritten to a real upstream model (default deepseek/deepseek-v4.1-flash)
  * while the Gemini name is echoed back in `modelVersion`.
  */
 

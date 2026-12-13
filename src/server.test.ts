@@ -121,7 +121,7 @@ describe('ops endpoints', () => {
       perAlias: Record<string, { calls: number }>;
     };
     expect(j.calls).toBeGreaterThan(0);
-    expect(j.perModel['deepseek/deepseek-v4-flash'].calls).toBeGreaterThan(0);
+    expect(j.perModel['deepseek/deepseek-v4.1-flash'].calls).toBeGreaterThan(0);
     expect(j.perAlias['gemini-3.8-flash'].calls).toBeGreaterThan(0);
   });
 
@@ -191,7 +191,7 @@ describe('generateContent', () => {
     const cc = JSON.parse(lastUpstream!.body) as {
       params: { model: string; stream: boolean; messages: unknown[] };
     };
-    expect(cc.params.model).toBe('deepseek/deepseek-v4-flash');
+    expect(cc.params.model).toBe('deepseek/deepseek-v4.1-flash');
     expect(cc.params.stream).toBe(true); // /alpha/generate requires streaming
     expect(lastUpstream!.headers['authorization']).toBe('Bearer user_test123');
     expect(lastUpstream!.headers['x-command-code-version']).toBe('0.41.1');

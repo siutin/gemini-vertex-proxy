@@ -96,7 +96,7 @@ describe('e2e: real @google/genai SDK', () => {
     // the SDK's key isn't a user_ token, so the configured token is sent upstream
     expect(lastUpstream!.headers['authorization']).toBe('Bearer user_cfg_token');
     const cc = JSON.parse(lastUpstream!.body) as { params: { model: string } };
-    expect(cc.params.model).toBe('deepseek/deepseek-v4-flash');
+    expect(cc.params.model).toBe('deepseek/deepseek-v4.1-flash');
   });
 
   it('generateContentStream iterates SSE chunks via the SDK', async () => {
