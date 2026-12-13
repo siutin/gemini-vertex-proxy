@@ -103,11 +103,12 @@ const COUNT_PATH = '/v1/publishers/google/models/gemini-3.8-flash:countTokens';
 const GEN_BODY = { contents: [{ role: 'user', parts: [{ text: 'Hi' }] }] };
 
 describe('ops endpoints', () => {
-  it('GET /health returns ok', async () => {
+  it('GET /health returns ok and tokenConfigured', async () => {
     const r = await fetch(`http://127.0.0.1:${proxyPort}/health`);
     expect(r.status).toBe(200);
-    const j = (await r.json()) as { status: string };
+    const j = (await r.json()) as { status: string; tokenConfigured: boolean };
     expect(j.status).toBe('ok');
+    expect(j.tokenConfigured).toBe(true);
   });
 
   it('GET model metadata under publishers path', async () => {

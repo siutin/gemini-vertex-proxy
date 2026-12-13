@@ -336,6 +336,12 @@ function handleVertexRequest(
             eb += c.toString();
           });
           upstreamRes.on('end', () => {
+            if (status === 401 && source === 'config') {
+              log('hint: upstream 401 — configured token may be stale (CMD_PROXY_TOKEN / ~/.commandcode/auth.json)');
+            }
+            if (status === 403 && eb.includes('upgrade_required')) {
+              log(`hint: upstream rejected x-command-code-version ${config.ccVersion} — bump CMD_PROXY_VERSION`);
+            }
             recordUsage(upstreamModel, null, null, false);
             writeVertexError(res, status, upstreamErrorMessage(eb, status));
           });
@@ -598,7 +604,13 @@ export function createServer(config: ProxyConfig = DEFAULT_CONFIG): http.Server 
     // Health check
     if (req.method === 'GET' && req.url === '/health') {
       res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ status: 'ok', version: config.ccVersion }));
+      res.end(
+        JSON.stringify({
+          status: 'ok',
+          version: config.ccVersion,
+          tokenConfigured: !!config.token,
+        })
+      );
       return;
     }
 
