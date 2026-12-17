@@ -22,8 +22,10 @@ import {
   parseEvent,
   accumulateEvents,
   type CCEvent,
+  type CCRequest,
   type ParsedEvents,
 } from './cc.js';
+import { runCliCompletion, defaultCliConfig, type CliConfig } from './cli.js';
 import {
   matchVertexRequest,
   transformVertexRequest,
@@ -54,7 +56,7 @@ try {
 
 // ── Config ───────────────────────────────────────────────────────────────────
 
-export interface ProxyConfig {
+export interface ProxyConfig extends CliConfig {
   port: number;
   host: string;
   upstreamHost: string;
@@ -90,6 +92,7 @@ export const DEFAULT_CONFIG: ProxyConfig = {
   ccVersion: process.env.CMD_PROXY_VERSION ?? '1.96.0',
   debug: process.env.CMD_PROXY_DEBUG === '1',
   token: process.env.CMD_PROXY_TOKEN ?? loadCLIToken(),
+  ...defaultCliConfig(),
 };
 
 const CORS_HEADERS = {
@@ -342,20 +345,24 @@ function handleVertexRequest(
       `REQ ${route.model} -> ${upstreamModel} | vertex:${route.kind}${sse ? '/sse' : ''} | auth:${source} | ${Buffer.byteLength(body)} bytes`
     );
 
+    let ccReq: CCRequest;
     let upstreamBody: string;
     try {
-      upstreamBody = JSON.stringify(transformVertexRequest(v, upstreamModel));
+      ccReq = transformVertexRequest(v, upstreamModel);
+      upstreamBody = JSON.stringify(ccReq);
     } catch {
       writeVertexError(res, 500, 'Transform error');
       return;
     }
+
+    const mode = route.kind === 'generate' ? 'generate' : sse ? 'sse' : 'array';
 
     // candidateCount>1 fans out as N parallel upstream calls (generate only —
     // interleaving N candidates mid-SSE is out of scope, so stream gets one).
     const n = Math.min(Math.max(Math.trunc(v.generationConfig?.candidateCount ?? 1) || 1, 1), 8);
     if (n > 1) {
       if (route.kind === 'generate') {
-        handleVertexFanOut(upstreamBody, auth, config, agent, route.model, upstreamModel, n, t0, res);
+        handleVertexFanOut(ccReq, auth, config, agent, route.model, upstreamModel, n, t0, res);
         return;
       }
       log(`note: candidateCount=${n} on ${route.kind} — returning a single candidate`);
@@ -372,6 +379,14 @@ function handleVertexRequest(
         log(`UPSTREAM ${status} ${ok ? 'OK' : 'ERR'} | ${route.model} | ${Date.now() - t0}ms`);
 
         if (status >= 400) {
+          // 403 = the harness gate rejected us (harness-only / upgrade_required).
+          // Re-run through the real `cmd` CLI instead — that's the usage the
+          // Go plan is scoped to.
+          if (status === 403 && config.cliEnabled) {
+            upstreamRes.resume();
+            void respondViaCli(ccReq, auth, route.model, upstreamModel, mode, res, t0, config);
+            return;
+          }
           let eb = '';
           upstreamRes.on('data', (c: Buffer) => {
             eb += c.toString();
@@ -414,8 +429,80 @@ function handleVertexRequest(
  * candidateCount>1 → N parallel upstream calls, merged into candidates[0..N-1].
  * First failure wins the response; settled calls still drain.
  */
+/**
+ * Serve a request entirely from a `cmd` CLI fallback run — invoked when the
+ * harness gate rejects the API path with 403. Fidelity limits: a single
+ * text candidate (no tool calls, no candidateCount fan-out, no streaming
+ * deltas — SSE clients get the whole answer as one chunk).
+ */
+async function respondViaCli(
+  cc: CCRequest,
+  auth: string,
+  geminiModel: string,
+  upstreamModel: string,
+  mode: 'generate' | 'sse' | 'array',
+  res: http.ServerResponse,
+  t0: number,
+  config: ProxyConfig
+): Promise<void> {
+  const apiKey = auth.replace(/^Bearer\s+/i, '');
+  log(`FALLBACK cli | ${geminiModel} | harness gate rejected API path`);
+  try {
+    const r = await runCliCompletion(cc, apiKey, config);
+    const promptTokens = r.usage?.inputTokens ?? 0;
+    const completionTokens = r.usage?.outputTokens ?? 0;
+    const cachedTokens = r.usage?.cacheReadTokens ?? 0;
+    log(`CLI OK | ${geminiModel} | ${Date.now() - t0}ms`);
+    recordUsage(
+      upstreamModel,
+      geminiModel,
+      { promptTokens, completionTokens, cachedTokens },
+      null,
+      true
+    );
+
+    if (mode === 'sse') {
+      res.writeHead(200, {
+        ...CORS_HEADERS,
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache',
+        Connection: 'keep-alive',
+      });
+      if (r.text) res.write(buildVertexSseChunk(geminiModel, [{ text: r.text }]));
+      res.write(
+        buildVertexSseChunk(geminiModel, [], 'STOP', { promptTokens, completionTokens })
+      );
+      res.end();
+      return;
+    }
+
+    const parsed: ParsedEvents = {
+      text: r.text,
+      reasoning: '',
+      toolCalls: [],
+      error: null,
+      finishReason: 'stop',
+      usage: {
+        promptTokens,
+        completionTokens,
+        totalTokens: promptTokens + completionTokens,
+        cachedTokens,
+      },
+      cost: null,
+    };
+    const response = buildVertexResponse(parsed, geminiModel);
+    res.writeHead(200, { ...CORS_HEADERS, 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(mode === 'array' ? [response] : response));
+  } catch (e) {
+    recordUsage(upstreamModel, geminiModel, null, null, false);
+    const msg = e instanceof Error ? e.message : String(e);
+    log(`CLI FAIL | ${geminiModel} | ${msg}`);
+    writeVertexError(res, 502, `cli fallback failed: ${msg}`);
+  }
+}
+
 function handleVertexFanOut(
-  upstreamBody: string,
+  cc: CCRequest,
   auth: string,
   config: ProxyConfig,
   agent: http.Agent,
@@ -425,6 +512,7 @@ function handleVertexFanOut(
   t0: number,
   res: http.ServerResponse
 ): void {
+  const upstreamBody = JSON.stringify(cc);
   const parsed: ParsedEvents[] = new Array(n);
   let settled = 0;
   let failed = false;
@@ -467,6 +555,12 @@ function handleVertexFanOut(
         upstreamRes.on('data', (c: Buffer) => (buf += c.toString()));
         upstreamRes.on('end', () => {
           if (failed) return finish();
+          if (status === 403 && config.cliEnabled) {
+            // Harness gate — single CLI run serves the whole request
+            // (fan-out collapses to one candidate).
+            failed = true;
+            return void respondViaCli(cc, auth, geminiModel, upstreamModel, 'generate', res, t0, config);
+          }
           if (status >= 400) {
             return fail(status, normalizeUpstreamError(status, upstreamErrorMessage(buf, status)));
           }

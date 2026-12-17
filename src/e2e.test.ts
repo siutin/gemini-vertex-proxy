@@ -205,6 +205,11 @@ beforeAll(async () => {
     ccVersion: '0.41.1',
     debug: false,
     token: 'user_cfg_token',
+    cliEnabled: false,
+    cliRuntime: 'node',
+    cliEntry: '/nonexistent/cli.mjs',
+    cliHome: '/tmp/gvp-test-home',
+    cliCwd: '/tmp/gvp-test-cwd',
   };
   proxy = createServer(config);
   await new Promise<void>((r) => proxy.listen(0, '127.0.0.1', r));

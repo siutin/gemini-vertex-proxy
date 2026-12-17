@@ -60,6 +60,11 @@ and it just works, as long as a valid token is configured. Get a fresh
 | `CMD_PROXY_UPSTREAM_HOST` | `api.commandcode.ai` | Override upstream host |
 | `CMD_PROXY_UPSTREAM_PORT` | `443` | Override upstream port |
 | `CMD_PROXY_UPSTREAM_SECURE` | `1` | Set `0` for plain-http upstream (testing) |
+| `CMD_PROXY_CLI` | on | Set `0` to disable the `cmd`-CLI fallback on upstream 403 |
+| `CMD_PROXY_CLI_RUNTIME` | `bun` | Runtime used to execute the CLI bundle |
+| `CMD_PROXY_CLI_ENTRY` | auto-detected | Path to `command-code/dist/cli.mjs` (npm-global, else `/opt/cmdcc/...`) |
+| `CMD_PROXY_CLI_HOME` | `$TMPDIR/gvp-cli-home` | Isolated HOME for the CLI child process |
+| `CMD_PROXY_CLI_CWD` | `$TMPDIR/gvp-cli-cwd` | Isolated cwd for the CLI child process |
 
 ## Supported endpoints
 
@@ -127,6 +132,13 @@ const res = await ai.models.generateContent({
 
 - `/alpha/generate` is an undocumented CLI-internal endpoint — it could change
 - The Go plan gates `/alpha/generate` to the official harness — upstream now sends `User-Agent: cli`, `x-cli-environment: production`, `x-session-id`, `x-taste-learning: false`, and `x-command-code-version` must meet the server-enforced minimum (currently `1.96.0`; a 403 `upgrade_required` reports it)
+- **CLI fallback**: if upstream still 403s, the request is re-run through the
+  real `cmd` CLI (`bun` executing the `command-code` bundle) in a sandboxed
+  child — whitelisted env, empty HOME/cwd, `--permission-mode plan`,
+  `--no-skills --no-session --max-turns 2`. Requires `bun` + `command-code`
+  installed (`npm i -g command-code`). Costs ~12k harness tokens per call and
+  returns a single text candidate — no tool calls, streaming deltas collapse
+  into one SSE chunk. `CMD_PROXY_CLI=0` disables it.
 - `/alpha/generate` rejects `stream: false` — we always stream upstream and
   buffer for non-streaming clients
 - This is a community workaround, not officially supported by CommandCode
