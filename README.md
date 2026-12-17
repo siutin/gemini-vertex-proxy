@@ -51,7 +51,7 @@ and it just works, as long as a valid token is configured. Get a fresh
 | Variable | Default | Purpose |
 |---|---|---|
 | `CMD_PROXY_PORT` | `3456` | Port to listen on |
-| `CMD_PROXY_VERSION` | `0.41.1` | CommandCode CLI version header |
+| `CMD_PROXY_VERSION` | `1.96.0` | CommandCode CLI version header (Go-plan minimum is server-enforced) |
 | `CMD_PROXY_DEBUG` | off | Set `1` to dump raw NDJSON events |
 | `CMD_PROXY_VERTEX_MODEL` | `deepseek/deepseek-v4.1-flash` | Upstream model for all `gemini-*` requests |
 | `CMD_PROXY_MODEL_MAP` | off | JSON per-name map, e.g. `{"gemini-3.8-flash":"zai-org/GLM-5.2"}` |
@@ -126,7 +126,7 @@ const res = await ai.models.generateContent({
 ## Caveats
 
 - `/alpha/generate` is an undocumented CLI-internal endpoint — it could change
-- The `x-command-code-version` header must track the CLI version (currently `0.41.1`)
+- The Go plan gates `/alpha/generate` to the official harness — upstream now sends `User-Agent: cli`, `x-cli-environment: production`, `x-session-id`, `x-taste-learning: false`, and `x-command-code-version` must meet the server-enforced minimum (currently `1.96.0`; a 403 `upgrade_required` reports it)
 - `/alpha/generate` rejects `stream: false` — we always stream upstream and
   buffer for non-streaming clients
 - This is a community workaround, not officially supported by CommandCode

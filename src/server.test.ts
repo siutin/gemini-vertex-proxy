@@ -227,6 +227,14 @@ describe('generateContent', () => {
     expect(lastUpstream!.headers['x-command-code-version']).toBe('0.41.1');
   });
 
+  it('sends the CommandCode harness fingerprint headers (Go-plan gate)', async () => {
+    await post(GEN_PATH, GEN_BODY);
+    expect(lastUpstream!.headers['user-agent']).toBe('cli');
+    expect(lastUpstream!.headers['x-cli-environment']).toBe('production');
+    expect(lastUpstream!.headers['x-session-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(lastUpstream!.headers['x-taste-learning']).toBe('false');
+  });
+
   it('forwards ?key= as a bearer token', async () => {
     await post(`${GEN_PATH}?key=user_key_abc`, GEN_BODY);
     expect(lastUpstream!.headers['authorization']).toBe('Bearer user_key_abc');

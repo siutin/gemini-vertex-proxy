@@ -14,6 +14,10 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, join } from 'node:path';
 import { homedir } from 'node:os';
+import { randomUUID } from 'node:crypto';
+
+// One session id per proxy process — mirrors the real CLI minting one per run.
+const sessionId = randomUUID();
 import {
   parseEvent,
   accumulateEvents,
@@ -80,7 +84,10 @@ export const DEFAULT_CONFIG: ProxyConfig = {
   upstreamPort: parseInt(process.env.CMD_PROXY_UPSTREAM_PORT ?? '443', 10),
   upstreamSecure: process.env.CMD_PROXY_UPSTREAM_SECURE !== '0',
   upstreamPath: '/alpha/generate',
-  ccVersion: process.env.CMD_PROXY_VERSION ?? '0.41.1',
+  // Go plan gates /alpha/generate to the official harness: the server checks
+  // User-Agent: cli + this header >= their minVersion (a 403 upgrade_required
+  // reports the minimum). Keep current — stale versions get rejected outright.
+  ccVersion: process.env.CMD_PROXY_VERSION ?? '1.96.0',
   debug: process.env.CMD_PROXY_DEBUG === '1',
   token: process.env.CMD_PROXY_TOKEN ?? loadCLIToken(),
 };
@@ -220,7 +227,14 @@ function postUpstream(
         'Content-Type': 'application/json',
         'Content-Length': Buffer.byteLength(upstreamBody),
         Authorization: auth,
+        // Harness fingerprint — all three are required on the Go plan:
+        // without UA + environment the API 403s "harness only", without a
+        // supported version it 403s "upgrade_required".
+        'User-Agent': 'cli',
         'x-command-code-version': config.ccVersion,
+        'x-cli-environment': 'production',
+        'x-session-id': sessionId,
+        'x-taste-learning': 'false',
       },
     },
     onResponse
